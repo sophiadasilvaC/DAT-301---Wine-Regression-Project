@@ -1,0 +1,212 @@
+---
+title: "Project 1"
+author: "Sophia Da Silva"
+date: "2025-09-21"
+output: ioslides_presentation
+---
+
+<style type="text/css">
+body p, div, h1, h2, h3, h4, h5 {
+color: black;
+font-family: Modern Computer Roman;
+}
+slides > slide.title-slide hgroup h1 {
+color: #8C1D40; <!--the maroon color-->
+}
+h2 {
+color: #8C1D40; <!-- the maroon color-->
+}
+</style> <!-- end of defining font in various parts of slides -->
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+## Background and Defining the Problem:
+
+The data set I used for this project was the Wine Quality Data set. The data consisted of 6,497 observations, with 13 variables. The problems I am trying to solve are:
+
+ - Which of the chemical factors cause quality of wine to increase?
+
+ - Which factors are related to one another in chemical composition?
+
+ - How does the color of wine play a part in quality of wine?
+
+<!------------------- End of slide  ------------------>
+
+```{r df, include=FALSE}
+## Loading In Data:
+library(readr)
+library(tidyverse)
+library(dplyr)
+library(plotly)
+library(ggplot2)
+library(rpart)
+library(rpart.plot)
+library(caret)
+
+red_wine <- read.csv("winequality-red.csv", sep=";")
+white_wine <- read.csv("winequality-white.csv", sep=";")
+
+```
+
+<!------------------- End of slide  ------------------>
+
+## Wrangling and Cleaning Data:
+
+As this data set has no missing values (Na's), the data is fairly clean as it come from UCI's data set. The data presents good names for all variables and all variables have been checked for any odd variables.
+
+ - For wrangling and cleaning the data, we added the two wine csv's to make one wine data set that has both red and white wine, With the addition of the variable color.
+```{r wrangling, echo=TRUE}
+red_wine$color <- "red"
+white_wine$color <- "white"
+
+wine_data <- rbind(red_wine, white_wine)
+
+sum(is.na(wine_data))
+```
+
+<!------------------- End of slide  ------------------>
+
+## Data Munging:
+
+We added the wine quality variable to the data set as to differentiate from the low quality wines and the high quality wines.
+```{r wine quality, echo=TRUE}
+wine_category <- function(quality) {
+  if (quality <= 5){
+    return("low Quality")
+  } else {
+    return("high Quality")
+  }
+}
+
+wine_data <- wine_data %>%
+  mutate(wine_category = sapply(quality, wine_category))
+```
+
+<!------------------- End of slide  ------------------>
+
+## Wine Color and Quality:
+This graph indicates that more white wines have a higher quality rating. This could be due to the wine data having a higher proportion of white wines than red wines.
+
+```{r histwine, echo=FALSE}
+ggplot(wine_data, aes(x=quality, fill = color)) +
+  geom_histogram(binwidth = 1, position = "dodge", color = "grey") +
+labs(title = "Histogram of Wine Quality and Color",
+     x = "wine Quality",
+     y = "count")
+
+
+```
+
+<!------------------- End of slide  ------------------>
+
+## Implementation:
+
+We use Pearson's correlation coefficient to see if each chemical composition relates to quality and measure its linear correlation. 
+```{r corwine}
+cor_wine <- cor(wine_data[,1:11], wine_data$quality, method="pearson")
+cor_wine
+```
+This data seems to suggest that alcohol has moderate positive correlation, and density has the moderate negative correlation.
+
+<!------------------- End of slide  ------------------>
+
+## Alcohol and Quality:
+Given the positive correlation coefficient and the plot, this shows that as the alcohol percentage goes up so does the quality of the alcohol.
+```{r plotalc}
+ggplot(wine_data,aes(x=factor(quality), y=alcohol, fill = factor(quality))) +
+  geom_boxplot() +
+  labs(title = "Alcohol and Quality of Wine",
+       x = "Quality",
+       y = "Alcohol")
+  
+```
+
+<!------------------- End of slide  ------------------>
+
+## Density and Quality:
+As density has a negative correlation coefficient, The box plot proves this as it shows that as density lowers the quality goes up.
+```{r reg line}
+ggplot(wine_data,aes(x=factor(quality), y=density, fill = factor(quality))) +
+  geom_boxplot() +
+  labs(title = "Citric Acid and Quality of Wine",
+       x = "Quality",
+       y = "Citric Acid")
+```
+
+<!------------------- End of slide  ------------------>
+
+## Heat Map
+This heat map suggests a strong negative correlation between alcohol and density, as well as a strong positive correlation between density and residual sugar.  
+```{r heatmap}
+cor_wine_map <- cor(wine_data[,1:12])
+plot_ly() %>%
+  add_heatmap(x = rownames(cor_wine_map), y = colnames(cor_wine_map), z = cor_wine_map) %>%
+  colorbar(limits = c(-1, 1))
+```
+
+<!------------------- End of slide  ------------------>
+
+## Linear Regression Positive Correlation:
+
+```{r winereg1}
+line_regg1 <- ggplot(wine_data, aes(x = residual.sugar, y = density, color=wine_category)) +
+                    geom_point() +
+                    geom_smooth(method="lm", se=F, fill=NA,
+                                formula = y ~ x)
+ggplotly(line_regg1) %>%
+  highlight("plotly_hover")
+```
+Since both the density and the residual sugar showed the highest positive correlation on the heat map, we plotted to see the relationship, and it shows that as residual sugar and density increase, so does quality.
+
+<!------------------- End of slide  ------------------>
+
+## Linear Regression Negative Correlation:
+```{r winereg2}
+line_regg2 <- ggplot(wine_data, aes(x = alcohol, y = density, color=wine_category)) +
+                    geom_point() +
+                    geom_smooth(method="lm", se=F, fill=NA,
+                                formula = y ~ x)
+ggplotly(line_regg2) %>%
+  highlight("plotly_hover")
+```
+Since both alcohol and density have different correlation coefficients. Pairing them up would make for a linear negative correlation. As density decreases, alcohol increases, and so does quality.
+
+<!------------------- End of slide  ------------------>
+
+## Code for Plotting:
+```{r pcc, echo=TRUE}
+xax <- list(title = "Alcohol")
+yax <- list(title = "Density")
+zax <- list(title = "Quality")
+
+pcc <- plot_ly(data=wine_data, x=wine_data$alcohol,
+               y=wine_data$density, z=wine_data$quality,
+        type="scatter3d", mode="markers",
+        color=as.factor(wine_data$quality)) %>%
+layout(title ="Alcohol and Density Effects on Quality",
+       scene=list(xaxis= xax, yaxis=yax, zaxis=zax))
+```
+I used a 3d scatter plot to show the relationship with each quality of wine and their alcohol and density. 
+
+<!------------------- End of slide  ------------------>
+
+## Plotting The Correlation:
+```{r plotpcc}
+pcc
+```
+As the negative correlation plot showed the highest correlation between chemical factors. plotting it with quality score will show how as alcohol increases so does the density. making the quality go up.
+
+
+<!------------------- End of slide  ------------------>
+
+## Conclusion:
+
+When using the Coefficient of correlation and heat maps, it allows us to see how each chemical factor affects the others and how these factors, in turn, affect the quality of the wine. As for the color, it appears that the color does affect the quality, as white wines tend to have better qualities. The amount of alcohol density and residual sugar correlates with the effect on quality. Density and residual sugar are more positively related. Alcohol and density also have a strong correlation.
+
+<!------------------- End of slide  ------------------>
+
+## Sources:
+
+Cortez, P., Cerdeira, A., Almeida, F., Matos, T., & Reis, J. (2009). Wine Quality [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C56S3T.
+
